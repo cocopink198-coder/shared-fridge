@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23f9d64b%27/%3E%3Crect x=%2718%27 y=%278%27 width=%2728%27 height=%2748%27 rx=%276%27 fill=%27%23fff%27 stroke=%27%236fbf73%27 stroke-width=%273.5%27/%3E%3Cline x1=%2718%27 y1=%2726%27 x2=%2746%27 y2=%2726%27 stroke=%27%236fbf73%27 stroke-width=%273.5%27/%3E%3Ccircle cx=%2727%27 cy=%2736%27 r=%272.4%27 fill=%27%232b3a2e%27/%3E%3Ccircle cx=%2737%27 cy=%2736%27 r=%272.4%27 fill=%27%232b3a2e%27/%3E%3Cpath d=%27M27 44q5 4 10 0%27 fill=%27none%27 stroke=%27%232b3a2e%27 stroke-width=%272.4%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<title>共用冰箱管家</title>
+<link rel="stylesheet" href="style.css">
+<script>
+  // 部署到預覽時會被換成後端代理路徑；本機用 python app.py 跑時維持同網域
+  window.__API_BASE__ = '__PORT_8000__';
+</script>
+</head>
+<body>
+
+<!-- ===== 網站頂欄 ===== -->
+<header class="site">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 64 64">
+        <rect x="14" y="6" width="36" height="52" rx="8" fill="#fff" stroke="#6fbf73" stroke-width="3.5"/>
+        <line x1="14" y1="27" x2="50" y2="27" stroke="#6fbf73" stroke-width="3.5"/>
+        <rect x="41" y="12" width="4" height="9" rx="2" fill="#6fbf73"/>
+        <rect x="41" y="33" width="4" height="12" rx="2" fill="#6fbf73"/>
+        <circle cx="25" cy="38" r="2.4" fill="#2b3a2e"/>
+        <circle cx="35" cy="38" r="2.4" fill="#2b3a2e"/>
+        <path d="M25 46q5 4 10 0" fill="none" stroke="#2b3a2e" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="21.5" cy="44" r="2.6" fill="#f9b3b3" opacity=".8"/>
+        <circle cx="38.5" cy="44" r="2.6" fill="#f9b3b3" opacity=".8"/>
+        <path d="M22 16l2 3M32 14v4" stroke="#2f6fe4" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
+      </svg>
+    </span>
+    <div>
+      <h1>共用冰箱管家</h1>
+      <div class="sub" id="subline">讀取中</div>
+    </div>
+  </div>
+  <div class="datebar"><span id="topdate">--</span><span class="badge blue" id="offset-badge" hidden>快轉中</span></div>
+  <div class="site-right">
+    <label class="whoami">
+      <span class="dot" id="me-dot">明</span>
+      <span>我是</span>
+      <select id="me"></select>
+    </label>
+    <label class="whoami space">
+      <span>📍</span>
+      <select id="scene"></select>
+    </label>
+  </div>
+</header>
+
+<div class="layout" id="layout">
+
+  <!-- ===== 左側選單（手機時變底部分頁） ===== -->
+  <nav class="sidenav" id="tabs">
+    <button class="tab active" data-tab="add">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span>登記</span>
+    </button>
+    <button class="tab" data-tab="list">
+      <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M4 10h16M9 6h.01M9 14h.01"/></svg><span>清單</span>
+    </button>
+    <button class="tab" data-tab="alerts">
+      <svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>提醒</span>
+      <span class="pill" id="pill-alerts" hidden>0</span>
+    </button>
+    <button class="tab" data-tab="status">
+      <svg viewBox="0 0 24 24"><path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0Z"/></svg><span>狀態</span>
+      <span class="pill" id="pill-status" hidden>0</span>
+    </button>
+    <button class="tab" data-tab="group">
+      <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z"/></svg><span>群組</span>
+    </button>
+    <button class="tab" data-tab="labels">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM19 14h2M14 19h2M19 19h2v2"/></svg><span>標籤</span>
+    </button>
+    <button class="tab" data-tab="settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>設定</span>
+    </button>
+    <div class="nav-sep"></div>
+    <button class="tab demo" data-tab="demo">
+      <svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M7.5 15h9"/></svg><span>示範</span>
+    </button>
+  </nav>
+
+  <!-- ===== 主內容 ===== -->
+  <main class="main">
+
+    <!-- 登記 -->
+    <section class="panel active" id="panel-add">
+      <div class="page-head"><h2>登記</h2><p>放進冰箱前先記一下是誰的、放哪裡、什麼時候到期。</p></div>
+      <form id="form-add" class="card form-grid" autocomplete="off">
+        <div class="col">
+          <span class="label">誰放的</span>
+          <div class="chips" id="owner-chips"></div>
+
+          <span class="label" style="margin-top:var(--s4)">放了什麼</span>
+          <input class="field" id="f-name" placeholder="打名字就好，像是優酪乳、便當、青菜" required>
+
+          <span class="label" style="margin-top:var(--s4)">分類（選了會自動算到期日）</span>
+          <div class="chips" id="cat-chips"></div>
+        </div>
+        <div class="col">
+          <span class="label">放哪裡</span>
+          <div class="seg" id="zone-seg">
+            <button type="button" class="on" data-zone="fridge">冷藏</button>
+            <button type="button" data-zone="freezer">冷凍</button>
+          </div>
+
+          <div class="row2" style="margin-top:var(--s4)">
+            <div><span class="label">哪天放的</span><input class="field" type="date" id="f-putin" required></div>
+            <div><span class="label">哪天到期</span><input class="field" type="date" id="f-exp" required></div>
+          </div>
+          <div class="hint" id="cat-hint" style="margin-top:var(--s3)">選分類會自動填到期日，包裝有寫的話照包裝改。</div>
+
+          <button class="btn" type="submit" style="margin-top:var(--s4)">放進冰箱</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 清單 -->
+    <section class="panel" id="panel-list">
+      <div class="page-head"><h2>清單</h2><p>冰箱裡現在有什麼、誰的、還能放幾天。</p></div>
+      <div class="summary">
+        <div class="card"><div class="num ok" id="c-ok">0</div><div class="muted">還可以</div></div>
+        <div class="card"><div class="num soon" id="c-soon">0</div><div class="muted">快到期</div></div>
+        <div class="card"><div class="num expired" id="c-expired">0</div><div class="muted">已過期</div></div>
+      </div>
+      <div class="chips" id="list-filter">
+        <button type="button" class="chip on" data-f="all">全部</button>
+        <button type="button" class="chip" data-f="fridge">冷藏</button>
+        <button type="button" class="chip" data-f="freezer">冷凍</button>
+        <button type="button" class="chip" data-f="mine">只看我的</button>
+        <button type="button" class="chip" data-f="attention">待清理</button>
+      </div>
+      <div class="food-grid" id="food-list"></div>
+    </section>
+
+    <!-- 提醒 -->
+    <section class="panel" id="panel-alerts">
+      <div class="page-head"><h2>提醒</h2><p>只顯示<b id="alerts-who">你</b>的，到期前 <b id="rule-days">3</b> 天開始提醒。</p></div>
+      <div id="alert-list" class="narrow" style="display:flex;flex-direction:column;gap:var(--s2)"></div>
+    </section>
+
+    <!-- 狀態 -->
+    <section class="panel" id="panel-status">
+      <div class="page-head"><h2>狀態</h2><p>冰箱門、冷藏和冷凍的溫度。</p></div>
+      <div class="gauge">
+        <div class="card">
+          <div class="door-gfx" id="door"></div>
+          <div class="muted">冰箱門</div>
+          <div class="big ok" id="door-text">關著</div>
+          <div class="muted" id="door-sub">&nbsp;</div>
+        </div>
+        <div class="card">
+          <div class="thermo">🌡️</div>
+          <div class="muted">冷藏</div>
+          <div class="big ok" id="temp-text">--</div>
+          <div class="muted">正常要在 <span id="rule-temp">7</span>°C 以下</div>
+          <div class="temp-bar"><i id="temp-dot" style="left:30%"></i></div>
+        </div>
+        <div class="card">
+          <div class="thermo">❄️</div>
+          <div class="muted">冷凍</div>
+          <div class="big ok" id="ftemp-text">--</div>
+          <div class="muted">高於 <span id="rule-ftemp-text">-15</span>°C 就提醒</div>
+          <div class="temp-bar freezer"><i id="ftemp-dot" style="left:20%"></i></div>
+        </div>
+      </div>
+      <div id="status-alert"></div>
+      <div class="two-col">
+        <div>
+          <div class="section-title">最近發生的事</div>
+          <div class="card log" id="sensor-log"></div>
+        </div>
+        <div>
+          <div class="section-title">感測器</div>
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center">
+            <div><div style="font-weight:700;font-size:var(--text-sm)">ESP32</div><div class="muted">門磁、冷藏溫度、冷凍溫度　上次回報 <span id="sensor-upd">--</span></div></div>
+            <span class="badge ok">連線中</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 群組 -->
+    <section class="panel" id="panel-group">
+      <div class="page-head"><h2>群組</h2><p>系統的提醒會發在這裡，大家也在這裡講話。</p></div>
+      <div class="chat-wrap">
+        <div class="chat" id="chat"></div>
+        <div class="typing" id="typing" hidden>有人正在輸入…</div>
+        <div class="quick" id="quick"></div>
+        <form class="chat-input" id="form-chat">
+          <input class="field" id="chat-text" placeholder="說點什麼">
+          <button class="btn blue" type="submit">送出</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 標籤 -->
+    <section class="panel" id="panel-labels">
+      <div class="page-head row-head">
+        <div><h2>標籤</h2><p>印出來貼在冰箱門和自己的收納盒上，放東西前掃一下。</p></div>
+        <button class="btn ghost sm" type="button" id="print-labels">列印標籤</button>
+      </div>
+      <div class="label-grid" id="label-grid"></div>
+      <p class="hint">貼紙掃了會直接開這個網站的登記頁；個人那張掃了身分就是那個人。NFC 貼片也行，寫同一個網址。</p>
+    </section>
+
+    <!-- 設定 -->
+    <section class="panel" id="panel-settings">
+      <div class="page-head"><h2>設定</h2><p>這台冰箱的提醒規則，大家共用一份。</p></div>
+      <form class="card narrow settings" id="form-settings">
+        <div class="setting">
+          <div><b>到期前幾天提醒</b><div class="muted">本人會收到提醒，清單上也會變黃色。</div></div>
+          <label class="num"><input type="number" id="s-remind" min="1" max="14" step="1"> 天</label>
+        </div>
+        <div class="setting">
+          <div><b>門開多久算沒關好</b><div class="muted">超過就通知群組。拿個東西一般不會超過一分鐘。</div></div>
+          <label class="num"><input type="number" id="s-door" min="15" max="600" step="5"> 秒</label>
+        </div>
+        <div class="setting">
+          <div><b>冷藏溫度上限</b><div class="muted">食藥署建議冷藏 7°C 以下。</div></div>
+          <label class="num"><input type="number" id="s-temp" min="2" max="12" step="0.5"> °C</label>
+        </div>
+        <div class="setting">
+          <div><b>冷凍溫度警戒</b><div class="muted">食藥署建議冷凍 -18°C 以下，留一點回溫的空間。</div></div>
+          <label class="num"><input type="number" id="s-ftemp" min="-20" max="-5" step="0.5"> °C</label>
+        </div>
+        <div class="acts" style="display:flex;gap:var(--s2);margin-top:var(--s2)">
+          <button class="btn" type="submit">儲存</button>
+          <button class="btn ghost" type="button" id="s-default">恢復預設</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 示範工具 -->
+    <section class="panel" id="panel-demo">
+      <div class="page-head"><h2>示範</h2><p>作弊用的。感測器還沒接，溫度、門、日期在這裡自己調。</p></div>
+      <div class="demo-grid">
+        <form class="card settings" id="form-sim">
+          <h3>冰箱現在的狀況</h3>
+          <div class="setting">
+            <div><b>冷藏</b></div>
+            <label class="num"><input type="number" id="d-temp" min="-5" max="30" step="0.1" required> °C</label>
+          </div>
+          <div class="setting">
+            <div><b>冷凍</b></div>
+            <label class="num"><input type="number" id="d-ftemp" min="-30" max="20" step="0.1" required> °C</label>
+          </div>
+          <div class="setting">
+            <div><b>門</b></div>
+            <div class="seg" id="d-door" role="group" aria-label="門">
+              <button type="button" data-v="closed">關著</button>
+              <button type="button" data-v="open">開著</button>
+            </div>
+          </div>
+          <div class="setting" id="d-open-row">
+            <div><b>已經開了</b></div>
+            <label class="num"><input type="number" id="d-mins" min="0" max="1440" step="1" value="5"> 分鐘</label>
+          </div>
+          <div class="acts">
+            <button class="btn" type="submit">套用</button>
+            <button class="btn ghost" type="button" id="sim-ok">恢復正常</button>
+          </div>
+          <p class="hint" id="d-limits"></p>
+        </form>
+        <div class="demo-side">
+          <div class="card settings">
+            <h3>日期</h3>
+            <p class="demo-now" id="d-today"></p>
+            <div class="setting">
+              <div><b>往後撥</b></div>
+              <label class="num"><input type="number" id="d-days" min="1" max="365" step="1" value="1"> 天</label>
+            </div>
+            <div class="acts">
+              <button class="btn yellow" type="button" id="sim-next">撥過去</button>
+              <button class="btn ghost" type="button" id="sim-reset-day">回到今天</button>
+            </div>
+          </div>
+          <div class="card settings">
+            <h3>重來</h3>
+            <div class="acts">
+              <button class="btn ghost" type="button" id="sim-reset">重設資料</button>
+            </div>
+            <p class="hint">食物、提醒、對話都回到一開始。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
